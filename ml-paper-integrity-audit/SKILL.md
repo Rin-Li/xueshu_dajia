@@ -147,7 +147,7 @@ Write `<work>/<paper_slug>/report.md` using `templates/report.md`. Rating:
 State explicitly what was **not** assessable (no repo, no logs, no checkpoints, no execution). A clean rating from a static audit only means no inconsistency was found, not that the results are verified.
 
 ## Calibration
-`references/known_cases.md` lists papers whose problems are publicly documented, with what this skill does and does not detect on them. After changing any script, run `python3 tests/test_skill.py`. When an audit finds nothing, remember the limits: static checks miss errors that need execution, and a clean result is not verification.
+`references/validation.md` reports a blind held-out run of the figure and cross-paper detectors, with their misses. `references/known_cases.md` lists papers whose problems are publicly documented, with what this skill does and does not detect on them. After changing any script, run `python3 tests/test_skill.py`. When an audit finds nothing, remember the limits: static checks miss errors that need execution, and a clean result is not verification.
 
 ## Batch mode
 For many papers, run Steps 0–4 (scripts) for all papers first, then do the model steps paper by paper, smallest first. Finish with a summary table: paper, venue, repo found?, #claims, #traced, findings by severity, rating.

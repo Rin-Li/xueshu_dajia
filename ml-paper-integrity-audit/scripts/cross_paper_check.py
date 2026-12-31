@@ -73,8 +73,8 @@ def offset_rows(rows, min_cells: int = 4):
     """Pairs of rows in one paper whose cells differ by one constant, or by round steps in most cells."""
     hits = []
     for (pa, la, a), (pb, lb, b) in combinations(rows, 2):
-        if len(a) != len(b) or len(a) < min_cells or a == b:
-            continue
+        if len(a) != len(b) or len(a) < min_cells or a == b or len(set(a)) < 3 or len(set(b)) < 3:
+            continue        # rows of repeated values differ by a constant trivially
         try:
             x, y = [float(v) for v in a], [float(v) for v in b]
         except ValueError:
@@ -140,7 +140,11 @@ def main() -> int:
             md.append("")
     md += ["## Offset-derived rows inside one paper", ""]
     for nm, rows in papers.items():
+        seen = set()
         for pa, la, pb, lb, why in offset_rows(rows):
+            if (la, lb) in seen:
+                continue
+            seen.add((la, lb))
             md += [f"- {nm}: {why}", f"  - p{pa}: {la}", f"  - p{pb}: {lb}"]
     text = "\n".join(md) + "\n"
     if a.out:

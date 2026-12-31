@@ -44,6 +44,18 @@ Paper repositories are only read, never executed by default.
 
 The gzip and Agent-Reflex rules were added after studying those cases, so this table is a regression test, not an independent accuracy estimate. Sources and details: [known_cases.md](ml-paper-integrity-audit/references/known_cases.md).
 
+## Held-out validation
+
+The figure detectors were frozen and then run blind on 41 flagged ICLR 2022–2026 submissions that no design step had seen (labels from the ETH SRI Lab data, opened only after the run):
+
+| Category | Result |
+|---|---|
+| Synthetic curves from random numbers | 19 of 32 assessable papers detected at or near the labelled page |
+| Copied and rescaled curves | 4 of 4 detected where the source paper was available |
+| Negative control (46 papers of one lab) | 0 cross-paper curve matches; every random-number lead benign on reading |
+
+Method, misses and limits: [validation.md](ml-paper-integrity-audit/references/validation.md).
+
 ## Limitations
 
 - Regex and syntax-tree hits are leads; the code must be read to confirm them.
