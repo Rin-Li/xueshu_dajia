@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Regression tests with planted problems and clean controls. Standard library only: python3 tests/test_skill.py"""
+import csv
+import random
+import statistics as st
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+S = Path(__file__).resolve().parent.parent / "scripts"
+sys.path.insert(0, str(S))
+sys.dont_write_bytecode = True
+from claims_check import count_sets_exist, decimals, mcnemar_best_p  # noqa: E402
+from formula_check import check  # noqa: E402
+from repo_scan import ast_leads  # noqa: E402
+
+leads = lambda code: {n for n, _ in ast_leads(code, True)}  # noqa: E731
+
+
+class EvalLogic(unittest.TestCase):
+    def test_optimistic_tie_break(self):
+        code = ("for pair in votes:\n    if pair[1] < top:\n        break\n    if not rand:\n"
+                "        if pair[0] == label[i]:\n            if_right = 1\n            most_label = pair[0]\n")
+        self.assertEqual(leads(code), {"ORACLE_METRIC", "PRED_FROM_GOLD"})
+
+    def test_any_and_best_of_k(self):
+        self.assertIn("ORACLE_METRIC", leads("ok = any(p == gold for p in preds)"))
+        self.assertIn("ORACLE_METRIC", leads("s = max(f1(p, answer) for p in samples)"))
+        self.assertIn("ORACLE_METRIC", leads("hit = label in topk_preds"))
+
+    def test_clean_scoring(self):
+        self.assertEqual(leads("for p, y in zip(preds, labels):\n    if p == y:\n        correct += 1\n"), set())
+        self.assertEqual(leads("acc = sum(p == y for p, y in zip(preds, labels)) / len(labels)"), set())
+        self.assertEqual(leads("s = max(f1(pred, r) for r in references)"), set())
+
+    def test_drop_last(self):
+        self.assertIn("TEST_DROP_LAST", leads("if flag == 'test':\n    drop_last = True\n"))
+        self.assertIn("TEST_DROP_LAST", leads("dl = DataLoader(test_set, batch_size=32, drop_last=True)"))
+        self.assertEqual(leads("if flag == 'test':\n    drop_last = False\n"), set())
+        self.assertEqual(leads("dl = DataLoader(train_set, drop_last=True)"), set())
+
+    def test_dropped_errors(self):
+        self.assertIn("ERROR_DROPPED", leads("for x in items:\n    try:\n        s.append(score(x))\n    except Exception:\n        continue\n"))
+
+
+class Numbers(unittest.TestCase):
+    def test_decimals(self):
+        self.assertEqual([decimals(x) for x in ("95.20%", "9.390e-5", "3", "1,000.5", "")], [2, 8, 0, 1, 0])
+
+    def test_grimmer_never_flags_real_data(self):
+        rnd = random.Random(0)
+        for n, k in ((100, 2), (100, 3), (336, 5), (30, 3)):
+            for _ in range(300):
+                xs = [min(n, max(0, round(rnd.gauss(.7 * n, .05 * n)))) for _ in range(k)]
+                p, sd = round(st.mean(xs) / n * 100, 1) / 100, round(st.stdev(xs) / n * 100, 2) / 100
+                self.assertTrue(count_sets_exist(p, sd, n, k, 5e-4, 5e-5), xs)
+
+    def test_grimmer_flags_impossible(self):
+        self.assertFalse(count_sets_exist(.7, .001, 100, 2, 5e-4, 5e-5))
+
+    def test_mcnemar_best(self):
+        self.assertGreater(mcnemar_best_p(.01, 500), .05)
+        self.assertLess(mcnemar_best_p(.02, 500), .05)
+
+    def run_claims(self, rows):
+        cols = "claim_id,page,location,method,dataset,split,metric,value,unit,n_eval,runs,pm,setting,quote".split(",")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "c.csv"
+            with f.open("w", newline="") as h:
+                w = csv.DictWriter(h, cols)
+                w.writeheader()
+                w.writerows(rows)
+            return subprocess.run([sys.executable, "-I", str(S / "claims_check.py"), str(f)], capture_output=True, text=True, check=True).stdout
+
+    def test_population_sd_accepted(self):  # four runs at 100% and one at 335/336, np.std default
+        out = self.run_claims([dict(claim_id="a", metric="accuracy", value="99.94", unit="%", n_eval="336", runs="5", pm="0.12")])
+        self.assertNotIn("| M |", out)
+
+    def test_impossible_sd_and_padding(self):
+        self.assertIn("| S |", self.run_claims([dict(claim_id="a", metric="accuracy", value="99.0", unit="%", runs="3", pm="5.0")]))
+        rows = [dict(claim_id=f"r{i}", location="T1", metric="mse", value=f"{i}.300", runs="3", pm="0.100") for i in range(1, 9)]
+        self.assertIn("| Z |", self.run_claims(rows))
+
+
+class Formulas(unittest.TestCase):
+    def ok(self, kind, params, reported=""):
+        return check(kind, dict(x.split("=") for x in params.split(";")), reported)[0]
+
+    def test_all(self):
+        for kind, params, rep, want in (
+                ("pvalue", "stat=t;val=2.20;df=28", ".036", True), ("pvalue", "stat=t;val=2.20;df=28", ".01", False),
+                ("pvalue", "stat=chi2;val=3.84;df=1", "0.05", True), ("mcnemar", "b=10;c=2", "0.039", True),
+                ("mean", "values=71.2|68.4|90.1", "76.6", True), ("mean", "values=71.2|68.4|90.1", "77.6", False),
+                ("best", "values=71.2|73.4|73.1;pick=3", "", False), ("best", "values=3|1|2;pick=2;dir=min", "", True),
+                ("ratio", "a=9.39;b=4.1", "2.3", True), ("change", "a=0.0325;b=0.025;pp=1", "0.05", False),
+                ("subset", "m=2.400;s=0.191;n=5;ms=2.280;ss=0.122;ns=3", "", True),
+                ("subset", "m=10.0;s=0.10;n=5;ms=11.0;ss=0.10;ns=3", "", False),
+                ("flops", "params=70e9;tokens=2e12;gpus=8;hours=100;peak=3e14", "", False),
+                ("tparams", "layers=12;d=768;vocab=50257", "124e6", True)):
+            with self.subTest(kind=kind, params=params):
+                self.assertEqual(self.ok(kind, params, rep), want)
+
+
+class Tools(unittest.TestCase):
+    def test_hparams_and_leakage(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "repo").mkdir()
+            (d / "repo" / "train.py").write_text("import argparse\np = argparse.ArgumentParser()\np.add_argument('--lr', default=1e-3)\np.add_argument('--batch_size', default=64)\n")
+            (d / "p.csv").write_text("name,value,aliases,location\nlearning rate,0.001,lr,T1\nbatch size,32,,T1\nwarmup,100,,T1\n")
+            out = subprocess.run([sys.executable, "-I", str(S / "config_dump.py"), str(d / "repo"), "--paper", str(d / "p.csv")], capture_output=True, text=True, check=True).stdout
+            for want in ("| 一致 | learning rate", "| 不一致 | batch size", "| 未找到 | warmup"):
+                self.assertIn(want, out)
+            items = [f"this is question number {i} about topic {i * 7} in the data" for i in range(20)]
+            (d / "train.txt").write_text("\n".join(items[:15]))
+            (d / "test.txt").write_text("\n".join(items[12:]))
+            out = subprocess.run([sys.executable, "-I", str(S / "leakage_check.py"), "--train", str(d / "train.txt"), "--test", str(d / "test.txt")], capture_output=True, text=True, check=True).stdout
+            self.assertIn("3 / 8 test items", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
