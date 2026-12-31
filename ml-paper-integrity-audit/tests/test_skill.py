@@ -148,5 +148,71 @@ class RandomFigures(unittest.TestCase):
             self.assertFalse(R.is_lead(bank.search(np.diff(trend + 0.3 * g.standard_normal(100)))))
 
 
+def _pdf_curves(path, curves):
+    """Write each [(page_no, y_values, (x0, x1, y_lo, y_hi))] as a vector polyline, one page per page_no."""
+    import pymupdf
+    doc = pymupdf.open()
+    pages = {}
+    for pg, y, (x0, x1, lo, hi) in curves:
+        if pg not in pages:
+            pages[pg] = doc.new_page(width=600, height=800)
+        page = pages[pg]
+        xs = [x0 + (x1 - x0) * i / (len(y) - 1) for i in range(len(y))]
+        ymin, ymax = min(y), max(y)
+        pts = [pymupdf.Point(x, hi - (v - ymin) / (ymax - ymin + 1e-12) * (hi - lo)) for x, v in zip(xs, y)]
+        page.draw_polyline(pts, color=(0, 0, 1), width=0.6)
+    doc.save(path)
+
+
+class CopiedCurves(unittest.TestCase):
+    def test_rescaled_copy_and_control(self):
+        try:
+            import numpy as np
+            import pymupdf  # noqa: F401
+        except ImportError:
+            self.skipTest("needs numpy and pymupdf")
+        g = np.random.default_rng(5)
+        t = np.arange(80)
+        trend = 1 - np.exp(-t / 15)
+        a = trend + 0.05 * g.standard_normal(80)
+        independent = trend + 0.05 * g.standard_normal(80)
+        with tempfile.TemporaryDirectory() as d:
+            p1, p2 = Path(d) / "a.pdf", Path(d) / "b.pdf"
+            _pdf_curves(p1, [(1, list(a), (60, 300, 100, 300))])
+            # the copy is the same data times 0.931, drawn on another axis range; the control has its own noise
+            _pdf_curves(p2, [(1, list(0.931 * a), (80, 500, 400, 700)), (2, list(independent), (60, 300, 100, 300))])
+            out = subprocess.run([sys.executable, "-I", str(S / "curve_match.py"), str(p1), str(p2)], capture_output=True, text=True, check=True).stdout
+            self.assertIn("matches 1", out)
+            self.assertIn("a.pdf p1", out)
+            self.assertIn("b.pdf p1", out)
+
+
+def _pdf_text(path, lines):
+    import pymupdf
+    doc = pymupdf.open()
+    page = doc.new_page(width=600, height=800)
+    for i, line in enumerate(lines):
+        page.insert_text((40, 60 + 20 * i), line, fontsize=9)
+    doc.save(path)
+
+
+class CrossPaper(unittest.TestCase):
+    def test_shared_rows_and_offsets(self):
+        try:
+            import pymupdf  # noqa: F401
+        except ImportError:
+            self.skipTest("needs pymupdf")
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d) / "a.pdf", Path(d) / "b.pdf"
+            _pdf_text(a, ["Ours 71.23 65.40 80.12 77.31 69.90 74.44", "Base 61.20 55.40 70.10 67.30 59.90",
+                          "DP 41.20 35.40 50.10 47.30 39.90", "Other 12.31 45.66 78.10 33.33 21.07"])
+            _pdf_text(b, ["Method X 71.23 65.40 80.12 77.31 69.90 74.44", "Noise 18.42 27.15 39.90 44.01 51.73"])
+            out = subprocess.run([sys.executable, "-I", str(S / "cross_paper_check.py"), str(a), str(b), "--no-images"],
+                                 capture_output=True, text=True, check=True).stdout
+            self.assertIn("shared between papers: 1", out)
+            self.assertIn("every cell differs by exactly 20", out)
+            self.assertNotIn("Other 12.31", out.split("Offset-derived")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

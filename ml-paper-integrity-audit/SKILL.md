@@ -30,6 +30,8 @@ Write the report in the user's language (keep identifiers, file paths and quoted
 | `config_dump.py <repo> [--grep lr,batch,...] [--out hparams.csv]` | Every hyper-parameter the repo defines (configs, argparse defaults, dataclass fields, optimizer/trainer kwargs, launch-script flags), and keys that take different values in different places |
 | `config_dump.py <repo> --paper paper_hparams.csv [--compare hparam_compare.md]` | Paper hyperparameter table vs code, row by row: match / mismatch / ambiguous / not found |
 | `rng_figure_check.py <pdf> [--seeds 7,2026]` | Tests whether plotted curves and scatter points are seeded random numbers (numpy normal/uniform, common seeds and smoothings), using the other seeds as control group. Needs a venv with `numpy pymupdf` |
+| `curve_match.py <pdf> [more.pdf ...]` | Plotted curves that are exact affine copies of other curves (rescaled, shifted or relabelled), inside one paper or across papers, wiggles included. Needs `numpy pymupdf` |
+| `cross_paper_check.py <pdf> <pdf> ...` | Runs of decimal numbers shared between papers, byte-identical images across papers, and rows of one paper equal to another row plus a constant or round offsets. Needs `pymupdf` |
 | `baseline_check.py <paper.csv> <published.csv>` | Baseline numbers printed in the paper vs the baselines' own papers: direction of changes, changes that flip a loss into a win, exact-step or one-digit edits |
 | `xlsx_rows.py` | Read .xlsx results with the standard library (import from your own recompute script) |
 
@@ -62,6 +64,10 @@ Reading the output:
 - When a paper uses several metrics (final step, average, normalised), check that the text does not switch to whichever favours the claim.
 
 **Step 1c — Random numbers drawn as results.** Run `rng_figure_check.py` on the PDF, one process at a time. A lead says the plotted noise is a seeded stream, not that the result is fake, so open the page and read the caption. It is benign when the figure is meant to be random (Brownian path, toy data, synthetic noise added to the input, jitter). It is a finding when the figure is presented as measured results (training curves, per-seed runs, correlations of real models). Many series sharing one seed at evenly spaced offsets is the strongest form. "No vector data" and raster figures are not assessable, not clean.
+
+**Step 1c' — Copied curves.** Run `curve_match.py` on the paper, together with any related PDFs you have (same authors, same season, the baselines' papers whose curves are plotted). A match means one polyline is an exact affine image of another, noise included. The same run drawn twice (main text and appendix) is benign; the same curve labelled as two methods, two tasks or two papers is a finding.
+
+**Step 1c'' — Results shared across papers.** When auditing several papers by one group, run `cross_paper_check.py` on all of them. Shared baseline tables with attribution are common; a row that two papers present as their own different method, or byte-identical result figures, are findings. Inside one paper it also lists rows equal to another row plus a constant or whole multiples of 5 or 10; check whether the paper explains them.
 
 **Step 1d — Baselines vs their own papers.** For the main table, look up the strongest baselines in their original publications, write `paper.csv` and `published.csv` with a source for each number, and run `baseline_check.py`. First rule out another split, backbone or a disclosed re-run. Undisclosed changes that all weaken baselines, above all those that flip a loss into a win, are a finding.
 

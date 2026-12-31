@@ -8,7 +8,7 @@ Findings are leads that need the authors' explanation, not findings of misconduc
 
 Copy `ml-paper-integrity-audit/` into your agent's skills directory.
 
-Requirements: Python 3.10+ (standard library only, except `rng_figure_check.py`, which needs `numpy` and `pymupdf`), `git`, and `pdftotext` (macOS: `brew install poppler`).
+Requirements: Python 3.10+ (standard library only, except `rng_figure_check.py` and `curve_match.py`, which need `numpy` and `pymupdf`, and `cross_paper_check.py`, which needs `pymupdf`), `git`, and `pdftotext` (macOS: `brew install poppler`).
 
 Then ask, for example: `Audit this paper: <PDF path or arXiv ID>`
 
@@ -19,6 +19,8 @@ Then ask, for example: `Audit this paper: <PDF path or arXiv ID>`
 | `claims_check.py` | Accuracy granularity (GRIM / GRIMMER), the same result reported differently, wrong stated differences, impossible SDs, differences within noise, padded zeros |
 | `formula_check.py` | Recomputes p-values, correlation CIs, McNemar, average columns, bolded best cells, ratios and percentages, subset relations, training compute, parameter counts |
 | `rng_figure_check.py` | Whether plotted curves or scatter points are seeded random numbers (vector figures only) |
+| `curve_match.py` | Curves that are rescaled or shifted copies of other curves, inside a paper or across papers |
+| `cross_paper_check.py` | Result rows and images shared between papers; rows derived from other rows by an offset |
 | `baseline_check.py` | Baseline numbers vs the baselines' own papers, and whether the changes all favour the proposed method |
 | `arxiv_versions.py` | Numbers that changed between arXiv versions |
 | `repo_scan.py` | Test-set leakage, scoring against the gold label, dropped failed items, hard-coded results, seed search, suspicious or malicious code, git timeline |
