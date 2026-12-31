@@ -111,7 +111,7 @@ class Tools(unittest.TestCase):
             (d / "repo" / "train.py").write_text("import argparse\np = argparse.ArgumentParser()\np.add_argument('--lr', default=1e-3)\np.add_argument('--batch_size', default=64)\n")
             (d / "p.csv").write_text("name,value,aliases,location\nlearning rate,0.001,lr,T1\nbatch size,32,,T1\nwarmup,100,,T1\n")
             out = subprocess.run([sys.executable, "-I", str(S / "config_dump.py"), str(d / "repo"), "--paper", str(d / "p.csv")], capture_output=True, text=True, check=True).stdout
-            for want in ("| 一致 | learning rate", "| 不一致 | batch size", "| 未找到 | warmup"):
+            for want in ("| match | learning rate", "| mismatch | batch size", "| not found | warmup"):
                 self.assertIn(want, out)
             items = [f"this is question number {i} about topic {i * 7} in the data" for i in range(20)]
             (d / "train.txt").write_text("\n".join(items[:15]))

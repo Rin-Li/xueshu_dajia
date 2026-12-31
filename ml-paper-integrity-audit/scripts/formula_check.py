@@ -71,7 +71,7 @@ def p_result(ps, reported):
     ok, flip = compare_p(lo, hi, reported) if reported.strip() else (None, False)
     if ok is False:
         text += f"; reported {reported}" + (" — significance at 0.05 flips" if flip else "")
-    return ok, "高" if flip else "中", text
+    return ok, "high" if flip else "medium", text
 
 
 def check(kind: str, q: dict, rep: str):
@@ -89,7 +89,7 @@ def check(kind: str, q: dict, rep: str):
     if kind == "corr":
         n, (a, r, b) = g("n"), around(q["r"])
         if n < 4 or abs(r) >= 1:
-            return None, "低", "needs n >= 4 and |r| < 1"
+            return None, "low", "needs n >= 4 and |r| < 1"
         z, w = math.atanh(r), 1.959964 / math.sqrt(n - 3)
         ok, sev, t = p_result([r_sf2(max(min(x, 0.999999), -0.999999), n - 2) for x in (a, r, b)], rep)
         return ok, sev, f"r={r:g}, n={n:g}: {t}; 95% CI [{math.tanh(z - w):.2f}, {math.tanh(z + w):.2f}]"
@@ -111,18 +111,18 @@ def check(kind: str, q: dict, rep: str):
             raise ValueError("values and weights differ in length")
         mu = sum(num(x) * y for x, y in zip(v, w)) / sum(w)
         slack = sum(half(x) * y for x, y in zip(v, w)) / sum(w)
-        return abs(mu - num(rep)) <= slack + half(rep) + 1e-12, "中", f"recomputed {mu:.6g} (cell rounding ±{slack:.2g}), printed {rep}"
+        return abs(mu - num(rep)) <= slack + half(rep) + 1e-12, "medium", f"recomputed {mu:.6g} (cell rounding ±{slack:.2g}), printed {rep}"
     if kind == "best":
         v = [num(x) for x in lst("values")]
         top, pick = (max if q.get("dir", "max") == "max" else min)(v), v[int(g("pick")) - 1]
         ties = v.count(top)
         if pick != top:
-            return False, "中", f"marked cell {pick:g} is not the best; best is {top:g} (#{v.index(top) + 1})"
-        return (None, "低", f"{ties} cells tie at {top:g}; are all of them marked?") if ties > 1 else (True, "低", f"best = {top:g}")
+            return False, "medium", f"marked cell {pick:g} is not the best; best is {top:g} (#{v.index(top) + 1})"
+        return (None, "low", f"{ties} cells tie at {top:g}; are all of them marked?") if ties > 1 else (True, "low", f"best = {top:g}")
     if kind in ("ratio", "change"):
         (al, a, ah), (bl, b, bh) = around(q["a"]), around(q["b"])
         if bl <= 0 <= bh:
-            return None, "低", "denominator may be zero"
+            return None, "low", "denominator may be zero"
         if kind == "ratio":
             f = lambda x, y: x / y  # noqa: E731
         elif q.get("pp") == "1":
@@ -131,7 +131,7 @@ def check(kind: str, q: dict, rep: str):
             f = lambda x, y: (x - y) / y * 100  # noqa: E731
         c = [f(x, y) for x in (al, ah) for y in (bl, bh)]
         v, h = num(rep), half(rep)
-        return min(c) - h - 1e-9 <= v <= max(c) + h + 1e-9, "中", f"recomputed {f(a, b):.4g} (range {min(c):.4g} to {max(c):.4g}), stated {rep}"
+        return min(c) - h - 1e-9 <= v <= max(c) + h + 1e-9, "medium", f"recomputed {f(a, b):.4g} (range {min(c):.4g} to {max(c):.4g}), stated {rep}"
     if kind == "subset":
         n, k = int(g("n")), int(g("ns"))
         r = n - k
@@ -144,24 +144,24 @@ def check(kind: str, q: dict, rep: str):
                 best = max(best, (n - 1) * around(q["s"])[2] ** 2 - (k - 1) * max(around(q["ss"])[0], 0) ** 2 - k * (ms - m) ** 2 - r * (mr - m) ** 2)
         mr = (n * g("m") - k * g("ms")) / r
         if best < 0:
-            return False, "中", f"the {k} runs cannot be a subset of the {n} runs (left-over sum of squares {best:.3g} < 0)"
+            return False, "medium", f"the {k} runs cannot be a subset of the {n} runs (left-over sum of squares {best:.3g} < 0)"
         if r == 1 and best > 0:
-            return True, "低", f"possible; the remaining run would be {mr:.4g}"
-        return True, "低", f"possible; the other {r} runs would average {mr:.4g}" + (" (negative: check whether the metric allows it)" if mr < 0 else "")
+            return True, "low", f"possible; the remaining run would be {mr:.4g}"
+        return True, "low", f"possible; the other {r} runs would average {mr:.4g}" + (" (negative: check whether the metric allows it)" if mr < 0 else "")
     if kind == "constant":
         c = [num(a) / num(b) for a, b in zip(lst("num"), lst("den"))]
         spread = max(c) / min(c) - 1
-        return spread <= g("tol", 0.05), "低", f"implied constants {', '.join(f'{x:.4g}' for x in c)} (spread {spread:.0%}); a mean of per-item ratios also causes this"
+        return spread <= g("tol", 0.05), "low", f"implied constants {', '.join(f'{x:.4g}' for x in c)} (spread {spread:.0%}); a mean of per-item ratios also causes this"
     if kind == "flops":
         need = 2 * g("params") * g("tokens") * g("passes", 3)
         have = g("gpus") * g("hours") * 3600 * g("peak")
         u = need / have
-        return u <= 1, "高", f"needs {need:.3g} FLOP, hardware peak gives {have:.3g}: utilisation {u:.1%}" + (" — impossible as stated" if u > 1 else " — very high, check" if u > 0.6 else "")
+        return u <= 1, "high", f"needs {need:.3g} FLOP, hardware peak gives {have:.3g}: utilisation {u:.1%}" + (" — impossible as stated" if u > 1 else " — very high, check" if u > 0.6 else "")
     if kind == "tparams":
         L, d = g("layers"), g("d")
         n = L * d * d * (4 + 2 * g("ffn", 4)) + g("vocab", 0) * d * (1 if q.get("tied", "1") == "1" else 2)
         r = num(rep) / n
-        return 0.75 <= r <= 1.33, "中", f"about {n:.4g} parameters expected (full-width K/V, ungated FFN), stated {rep} ({r:.2f}x)"
+        return 0.75 <= r <= 1.33, "medium", f"about {n:.4g} parameters expected (full-width K/V, ungated FFN), stated {rep} ({r:.2f}x)"
     raise ValueError(f"unknown kind '{kind}'")
 
 
@@ -177,21 +177,21 @@ def main() -> int:
                 q = dict(x.split("=", 1) for x in r["params"].split(";") if x.strip())
                 q = {k.strip(): v.strip() for k, v in q.items()}
                 ok, sev, msg = check(r["kind"].strip(), q, r.get("reported") or "")
-                status = "不符" if ok is False else "通过" if ok else "信息"
+                status = "FAIL" if ok is False else "pass" if ok else "info"
             except (KeyError, ValueError, ZeroDivisionError, IndexError, OverflowError) as e:
-                status, sev, msg = "输入错误", "", f"{type(e).__name__}: {e}"
-            res.append((status, sev if status == "不符" else "", r.get("check_id", ""), r.get("location", ""), r.get("kind", ""), msg, (r.get("quote") or "")[:160]))
-    order = {"不符": 0, "输入错误": 1, "信息": 2, "通过": 3}
-    res.sort(key=lambda x: (order[x[0]], {"高": 0, "中": 1}.get(x[1], 2)))
+                status, sev, msg = "input error", "", f"{type(e).__name__}: {e}"
+            res.append((status, sev if status == "FAIL" else "", r.get("check_id", ""), r.get("location", ""), r.get("kind", ""), msg, (r.get("quote") or "")[:160]))
+    order = {"FAIL": 0, "input error": 1, "info": 2, "pass": 3}
+    res.sort(key=lambda x: (order[x[0]], {"high": 0, "medium": 1}.get(x[1], 2)))
     count = {k: sum(x[0] == k for x in res) for k in order}
     lines = [f"# formula_check: {a.checks}", "", "- " + "，".join(f"{k} {v}" for k, v in count.items()), "",
-             "| 结果 | 严重度 | ID | 位置 | 检查 | 重算 | 原文 |", "|---|---|---|---|---|---|---|"]
+             "| result | severity | ID | location | check | recomputed | quote |", "|---|---|---|---|---|---|---|"]
     lines += ["| " + " | ".join(str(c).replace("|", "/").replace("\n", " ") for c in x) + " |" for x in res]
     md = "\n".join(lines) + "\n"
     if a.out:
         Path(a.out).write_text(md, encoding="utf-8")
     print(md)
-    return 2 if count["输入错误"] else 0
+    return 2 if count["input error"] else 0
 
 
 if __name__ == "__main__":

@@ -1,69 +1,69 @@
-# ML 论文诚信筛查：<短标题>
+# ML paper integrity screening: <short title>
 
-> AI 辅助的静态筛查，不是不端认定。所有发现都是需要作者解释的信号。
+> AI-assisted static screening, not a finding of misconduct. Every item below is a signal that needs the authors' explanation.
 
-## 论文
-- 标题 / 会议 / arXiv（版本数、v1 日期）：
-- 作者（通讯/末位）：
-- 代码仓库：<url 或 "未公开"> （commit <hash>，<日期>）
-- 已检查：全文 <N> 页｜claims <N> 条｜arXiv 版本 <N> 个｜仓库文件 <N> 个
-- 无法评估：<无代码 / 无日志 / 无 checkpoint / 未执行代码 …>
+## Paper
+- Title / venue / arXiv (number of versions, v1 date):
+- Authors (corresponding / last):
+- Code repository: <url or "not released"> (commit <hash>, <date>)
+- Checked: full text <N> pages | claims <N> | arXiv versions <N> | repo files <N>
+- Not assessable: <no code / no logs / no checkpoints / code not executed …>
 
-## 综合评定：🟢/🟡/🟠/🔴
-- 一句话结论：
-- 主结论是否受影响：
+## Overall rating: 🟢/🟡/🟠/🔴
+- One-line conclusion:
+- Are the main conclusions affected:
 
-## 证据台账
-| ID | 面 | 位置 | 观察 | 依据 | 严重度 | 良性解释 | 需核实 |
+## Evidence ledger
+| ID | Surface | Location | Observation | Basis | Severity | Benign explanation | To verify |
 |---|---|---|---|---|---|---|---|
-| F1 | 数字/版本/代码/做法 | p.X 表Y / file:line | | 颗粒度 / SciCoQA-Evaluation-Difference / Leech: baseline nerfing … | 高/中/低 | | |
+| F1 | numbers/versions/code/practice | p.X Table Y / file:line | | granularity / SciCoQA-Evaluation-Difference / Leech: baseline nerfing … | high/medium/low | | |
 
-## 1. 数字（claims_check）
-- 颗粒度检查：测试 <N> 条，不符 <N> 条
-- 前后一致性：
-- 文中差值：
-- 误差与 seed：<点估计占比>；不可能的 SD / GRIMMER：
-- 差异是否大于噪声（N）：
-- 关系检查（formula_check：平均列 / 加粗 / 倍数 / p 值 / 相关系数 CI / 算力）：不符 <N> 条
-- 补零假精度（Z）：
+## 1. Numbers (claims_check)
+- Granularity: <N> tested, <N> failed
+- Consistency across locations:
+- Stated differences:
+- Error bars and seeds: <share of point estimates>; impossible SDs / GRIMMER:
+- Differences larger than noise (N):
+- Relations (formula_check: average columns / bold cells / ratios / p-values / correlation CIs / compute): <N> failed
+- Padded zeros (Z):
 
-## 2. 版本历史（arxiv_versions）
+## 2. Version history (arxiv_versions)
 
-## 3. 代码仓库（repo_scan + 人工阅读）
-- 结构：训练 / 评测入口、配置、结果文件
-- 评测逻辑（ORACLE_METRIC / PRED_FROM_GOLD / ERROR_DROPPED / TEST_DROP_LAST）：每条确认或排除
-- 超参数对照（config_dump --paper）：一致 / 不一致 / 多值待定 / 未找到 各几条
-- 数字追溯：<traced / README only / 代码字面量 / 未追溯> 各几条
-- 论文 ↔ 代码不一致（SciCoQA：类型 × 环节）：
-- 红旗复核结果（每条 regex 线索：确认 / 排除 + 理由）：
-- git 时间线：
+## 3. Code repository (repo_scan + reading)
+- Structure: training / evaluation entry points, configs, result files
+- Evaluation logic (ORACLE_METRIC / PRED_FROM_GOLD / ERROR_DROPPED / TEST_DROP_LAST): each confirmed or excluded
+- Hyperparameters (config_dump --paper): match / mismatch / ambiguous / not found counts
+- Number tracing: <traced / README only / code literal / not traced> counts
+- Paper ↔ code discrepancies (SciCoQA: type × area):
+- Red-flag review (each regex lead: confirmed / excluded + reason):
+- Git timeline:
 
-## 4. 可疑研究做法清单
-| 项 | 结论 | 位置 |
+## 4. Questionable-practice checklist
+| Item | Verdict | Location |
 |---|---|---|
-| 测试集参与训练/调参/早停 | | |
-| 提示/检索污染、训练测试近重复 | | |
-| 基线削弱（调参、预算、推理次数不对等） | | |
-| 引用他人数字但测试协议不同 | | |
-| 测试子集 / 评测代码偏向 | | |
-| golden seed / 只报单次 | | |
-| 参数量或算力少报 | | |
-| 结论超出证据 | | |
+| Test set used in training / tuning / early stopping | | |
+| Prompt or retrieval contamination, train–test near-duplicates | | |
+| Baseline nerfing (tuning, budget, number of inference passes) | | |
+| Numbers copied from other papers under a different protocol | | |
+| Test subsets / biased evaluation code | | |
+| Golden seed / single run only | | |
+| Under-reported parameters or compute | | |
+| Claims beyond the evidence | | |
 
-## 5. 对抗复核
-被排除的候选发现及理由：
+## 5. Adversarial verification
+Candidate findings excluded, with reasons:
 
-## 结论与建议
-- 需要向作者确认的问题：
-- 若要进一步验证：<复现哪个数字、需要什么资源>
+## Conclusions and next steps
+- Questions for the authors:
+- Further verification: <which number to reproduce, what resources it needs>
 
-## 附：论文 ↔ 代码规格映射（spec_map）
-| spec | 论文位置 | 论文写的 | 代码位置 | 结论 | 证据 |
+## Appendix: paper ↔ code spec map (spec_map)
+| spec | Paper location | Paper says | Code location | Verdict | Evidence |
 |---|---|---|---|---|---|
-| S1 | Eq.(3) | 损失 = … | src/loss.py:42 | 一致 / 不一致 / 代码缺失 / 论文未提 / 无法定位 | |
+| S1 | Eq. (3) | loss = … | src/loss.py:42 | match / difference / code omission / paper omission / not located | |
 
-## 附：数据泄漏（leakage_check）
-- train↔test 完全重复 / 近似重复：
-- 分组（场景 / 病人 / 来源）跨 split 共享：
-- 测试题出现在 prompt / few-shot / 检索库 / 代码中：
-- 安全扫描（2b）：
+## Appendix: data leakage (leakage_check)
+- Exact / near-duplicate train ↔ test items:
+- Groups (scene / patient / source) shared across splits:
+- Test items inside prompts / few-shot pools / retrieval stores / code:
+- Security scan (2b):

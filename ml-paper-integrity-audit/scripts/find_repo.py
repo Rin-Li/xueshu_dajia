@@ -93,7 +93,7 @@ def main() -> None:
     ranked = sorted(cands.values(), key=lambda d: -d["score"])
     (out / "repos.json").write_text(json.dumps(ranked, indent=1), encoding="utf-8")
     if not ranked:
-        print("No repository candidates found -> record '代码未公开' in the report.")
+        print("No repository candidates found -> record 'code not released' in the report.")
     for d in ranked:
         print(f"[{d['score']}] {d['url']}  ({d['source']}) {d['note']}")
 

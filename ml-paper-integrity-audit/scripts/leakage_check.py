@@ -34,7 +34,7 @@ SHINGLE = 8
 
 
 def norm(t: str) -> str:
-    return " ".join(re.sub(r"[^0-9a-z぀-ヿ一-鿿]+", " ", t.lower()).split())
+    return " ".join(re.sub(r"[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+", " ", t.lower()).split())
 
 
 def records(path: Path, fields: list[str]) -> list[str]:

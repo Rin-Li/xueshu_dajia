@@ -1,13 +1,13 @@
 ---
 name: ml-paper-integrity-audit
-description: Integrity audit for machine-learning papers (NeurIPS/ICML/ICLR/ACL/EMNLP/CVPR/AAAI/ECCV style) against their numbers, arXiv version history and code repository. Use when the user asks to check an ML paper for fabricated or manipulated results, 打假/学术造假/造假检测 on an ML/NLP/CV paper, paper-vs-code discrepancies, test-set leakage, cherry-picked seeds or nerfed baselines, or to scan a paper's GitHub repo. Not for biomedical image forensics (use geng-academic-fraud-detector / geng-academic-integrity-audit).
+description: Integrity audit for machine-learning papers (NeurIPS/ICML/ICLR/ACL/EMNLP/CVPR/AAAI/ECCV style) against their numbers, arXiv version history and code repository. Use when the user asks to check an ML paper for fabricated or manipulated results, paper-vs-code discrepancies, test-set leakage, cherry-picked seeds or nerfed baselines, or to scan a paper's GitHub repo. Not for biomedical image forensics (use geng-academic-fraud-detector / geng-academic-integrity-audit).
 ---
 
 # ML Paper Integrity Audit
 
 ML fraud and questionable practice rarely show up as reused images. They show up as numbers that cannot be produced by the stated setup, numbers that change silently between versions, results that no code in the repo produces, code that does something different from the paper, and evaluation choices that favour the proposed method. This skill checks those four surfaces: **claims, versions, code, and practice**.
 
-Report language: Chinese (keep identifiers, file paths and quoted paper text as-is).
+Write the report in the user's language (keep identifiers, file paths and quoted paper text as-is).
 
 ## Stance (non-negotiable)
 
@@ -28,7 +28,7 @@ Report language: Chinese (keep identifiers, file paths and quoted paper text as-
 | `repo_scan.py <repo_dir> [--claims claims.csv] [--paper-date YYYY-MM-DD] [--out repo_scan.md]` | Static repo scan: inventory (vendored third-party dirs detected and excluded), leakage leads (test split in training/selection, few-shot or retrieval index built from test, gold label in model input, eval on train, threshold fitted on test), manipulation leads (seed search, retry-until-threshold, metric overwritten by a literal, cached predictions, eval subsetting, dummy code), evaluation-logic leads from the Python AST (oracle / any-match scoring, prediction overwritten from gold, errored items dropped, test loader with drop_last), security leads (exec/eval, fetch-and-run, obfuscation, unsafe deserialization, secrets sent over network, persistence, install hooks, .pth), claim tracing, git timeline |
 | `leakage_check.py --auto <data_dir> [--group-key scene_id] [--search-repo <repo>]` | Data-level leakage: exact and near-duplicate (8-gram MinHash) overlap train↔val↔test, shared groups (scene/patient/source) across splits, test items appearing inside prompts / few-shot pools / code |
 | `config_dump.py <repo> [--grep lr,batch,...] [--out hparams.csv]` | Every hyper-parameter the repo defines (configs, argparse defaults, dataclass fields, optimizer/trainer kwargs, launch-script flags), and keys that take different values in different places |
-| `config_dump.py <repo> --paper paper_hparams.csv [--compare hparam_compare.md]` | Paper hyperparameter table vs code, row by row: 一致 / 不一致 / 多值待定 / 未找到 |
+| `config_dump.py <repo> --paper paper_hparams.csv [--compare hparam_compare.md]` | Paper hyperparameter table vs code, row by row: match / mismatch / ambiguous / not found |
 | `rng_figure_check.py <pdf> [--seeds 7,2026]` | Tests whether plotted curves and scatter points are seeded random numbers (numpy normal/uniform, common seeds and smoothings), using the other seeds as control group. Needs a venv with `numpy pymupdf` |
 | `baseline_check.py <paper.csv> <published.csv>` | Baseline numbers printed in the paper vs the baselines' own papers: direction of changes, changes that flip a loss into a win, exact-step or one-digit edits |
 | `xlsx_rows.py` | Read .xlsx results with the standard library (import from your own recompute script) |
@@ -69,7 +69,7 @@ Reading the output:
 If on arXiv, run `arxiv_versions.py`. Changed headline numbers between versions without an erratum/changelog note are a finding (severity depends on size and on whether the conclusion changes).
 
 ### Step 3 — Locate the code
-Run `find_repo.py`. Accept a repo only if README/title/authors match the paper. Prefer the official repo over re-implementations. If nothing is found: record "代码未公开" (Leech et al.: gatekeeping / dummy code) and skip Steps 4–5 except what the paper alone supports.
+Run `find_repo.py`. Accept a repo only if README/title/authors match the paper. Prefer the official repo over re-implementations. If nothing is found: record "code not released" (Leech et al.: gatekeeping / dummy code) and skip Steps 4–5 except what the paper alone supports.
 
 Clone: `git clone --filter=blob:none <url> <scratchpad>/repos/<slug>` (full history, lazy blobs). Do not run anything inside it.
 
@@ -95,9 +95,9 @@ Do this as a mapping, not a free read. Write `spec_map.csv` with one row per pap
 `spec_id,paper_location,statement,code_location,verdict,evidence`
 
 1. Extract the spec from the paper: every equation of the method (loss, objective, update rule, scoring/metric formula), every algorithm step in order, every hyperparameter in the paper's tables/text, data construction and filtering steps, split sizes, the evaluation protocol (split, metric, number of runs/seeds, how results are aggregated, decoding settings, prompts), and every baseline's configuration.
-2. Run `config_dump.py <repo> --out hparams.csv` and compare automatically: write the paper's table as `paper_hparams.csv` (`name,value,aliases,location`) and run `config_dump.py <repo> --paper paper_hparams.csv`. `未找到` usually means a missing alias, so search by hand before reporting it. Keys that take several values across the repo must be resolved to the value the reported run used (launch scripts override defaults).
+2. Run `config_dump.py <repo> --out hparams.csv` and compare automatically: write the paper's table as `paper_hparams.csv` (`name,value,aliases,location`) and run `config_dump.py <repo> --paper paper_hparams.csv`. `not found` usually means a missing alias, so search by hand before reporting it. Keys that take several values across the repo must be resolved to the value the reported run used (launch scripts override defaults).
 3. For each equation, open the implementing function and check term by term: signs, which quantity is detached / stop-gradient, normalisation (mean vs sum, per-token vs per-sequence), masking, reduction over batch, clipping, the order of operations, off-by-one in time indices (γ^t, bootstrapping), log vs prob, temperature placement.
-4. Verdict per row: `一致` / `不一致 (Difference)` / `代码缺失 (Code omission)` / `论文未提 (Paper omission)` / `无法定位`.
+4. Verdict per row: `match` / `difference` / `code omission` / `paper omission` / `not located`.
 5. Common evaluation bugs and manipulations to check explicitly (each one either ruled out with a file:line or reported):
    - scoring the wrong split (val/train instead of test) or a silently filtered/sliced test set; items that error out dropped instead of counted wrong;
    - metric differs from the paper's definition (micro vs macro, normalised vs raw, best-of-k vs pass@1, strict vs lenient match, answer extraction that accepts several options);
@@ -118,7 +118,7 @@ Evaluation deserves the most time: which split is scored, any filtering/subsetti
 **Optional Step 5b — Run it (only with the user's explicit approval).** Static reading cannot prove the code is correct. If the user approves execution, run the evaluation on released checkpoints or a small subset inside an isolated container with no network and no host mounts except a scratch directory (e.g. `docker run --rm --network none -v <scratch>:/work ...`), never on the host. Compare to the paper's numbers and to the static findings.
 
 ### Step 6 — Questionable-practice checklist (Leech et al. 2024; Kapoor & Narayanan 2023)
-For each item answer `无证据 / 有迹象 / 证实 / 无法评估` with the location:
+For each item answer `no evidence / signs / confirmed / not assessable` with the location:
 
 - Contamination: test data in training; test data in prompts/few-shot; retrieval store contains benchmark items; hyperparameters or early stopping tuned on test ("over-hyping"); train/test near-duplicates; preprocessing fit on full data (leakage).
 - Cherry-picking: baseline nerfing (baselines under-tuned / fewer steps / smaller budget than the proposed method); baseline hacking (weak or outdated comparators); runtime/inference-budget mismatch (e.g. many samples or votes for ours vs single pass for baselines); benchmark/subset hacking (easy subsets, unexplained test subsampling); harness hacking; golden seed; prompt nerfing.
@@ -131,12 +131,12 @@ For every candidate finding, argue the strongest benign explanation (rounding, d
 ### Step 8 — Report
 Write `<work>/<paper_slug>/report.md` using `templates/report.md`. Rating:
 
-| 等级 | 含义 |
+| Rating | Meaning |
 |---|---|
-| 🟢 低 | 无实质信号；只有常规报告缺口 |
-| 🟡 中 | 孤立/可解释的问题：基线不同条件、缺误差棒、小的版本改动、代码不全 |
-| 🟠 高 | 影响主结论的问题：数字不可能（颗粒度不符）、测试集参与调参/选择、核心数字在代码中无法追溯且与代码行为矛盾、版本间核心数字悄改 |
-| 🔴 严重 | 多条独立证据指向结果不可信：如硬编码结果 + 无法复现的评测 + 版本悄改 |
+| 🟢 Low | No material signal; only routine reporting gaps |
+| 🟡 Medium | Isolated or explainable issues: baselines under different conditions, missing error bars, small version changes, incomplete code |
+| 🟠 High | Issues that affect the main conclusions: impossible numbers (granularity), test set used for tuning or selection, headline numbers untraceable in code and contradicted by its behaviour, headline numbers silently changed between versions |
+| 🔴 Severe | Several independent lines of evidence that the results cannot be trusted, e.g. hard-coded results + unreproducible evaluation + silent version changes |
 
 State explicitly what was **not** assessable (no repo, no logs, no checkpoints, no execution). A clean rating from a static audit only means no inconsistency was found, not that the results are verified.
 

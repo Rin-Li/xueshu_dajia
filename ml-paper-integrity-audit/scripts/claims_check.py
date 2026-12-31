@@ -145,7 +145,7 @@ def main() -> None:
         g_tested += 1
         ok, near = grim_ok(v, int(n), k, dec)
         if not ok:
-            findings.append(("G", "高" if k == 1 else "中", r["claim_id"],
+            findings.append(("G", "high" if k == 1 else "medium", r["claim_id"],
                              f"{r['value']}{'' if str(r['value']).endswith('%') else ' ' + r.get('unit','')} with n_eval={int(n)}, runs={k} is not achievable "
                              f"(nearest {near:.{dec+2}f}%). If runs>1 were averaged over different n, re-check.",
                              r.get("quote", "")[:160]))
@@ -167,7 +167,7 @@ def main() -> None:
             # same printed precision -> must be identical; mixed precision -> allow rounding of the coarser one
             tol = 0.0 if len(decs) == 1 else 0.5 * 10 ** -min(decs)
             if spread > tol + 1e-9:
-                findings.append(("C", "中", ",".join(r["claim_id"] for r in rs),
+                findings.append(("C", "medium", ",".join(r["claim_id"] for r in rs),
                                  f"same result printed as {sorted(vals)} at " + "; ".join(f"{r['claim_id']}@p{r.get('page','?')} {r.get('location','')}" for r in rs),
                                  " | ".join(key)))
 
@@ -186,9 +186,9 @@ def main() -> None:
         reld = (x - y) / y * 100 if y else float("nan")
         tol = 10 ** -decimals(r["value"]) + 1e-9
         if abs(abs(absd) - abs(v)) > tol and abs(abs(reld) - abs(v)) > tol:
-            findings.append(("D", "中", r["claim_id"], f"stated delta {r['value']} but {x}-{y} = {absd:.3g} (abs) / {reld:.3g}% (rel)", r.get("quote", "")[:160]))
+            findings.append(("D", "medium", r["claim_id"], f"stated delta {r['value']} but {x}-{y} = {absd:.3g} (abs) / {reld:.3g}% (rel)", r.get("quote", "")[:160]))
         elif abs(abs(absd) - abs(v)) <= tol and abs(abs(reld) - abs(v)) > tol and "%" in r.get("quote", ""):
-            findings.append(("D", "低", r["claim_id"], f"'{r['value']}%' is a percentage-point difference ({x}-{y}); wording may read as relative", r.get("quote", "")[:160]))
+            findings.append(("D", "low", r["claim_id"], f"'{r['value']}%' is a percentage-point difference ({x}-{y}); wording may read as relative", r.get("quote", "")[:160]))
 
     # P — ± patterns
     pm_counts = defaultdict(list)
@@ -199,14 +199,14 @@ def main() -> None:
             continue
         pm_counts[r["pm"].strip()].append(r["claim_id"])
         if pm == 0 and (k or 0) > 1:
-            grouped[("中", r.get("location") or "?", f"± 0 with runs={int(k)} (fine only if the quantity is deterministic)")].append(r["claim_id"])
+            grouped[("medium", r.get("location") or "?", f"± 0 with runs={int(k)} (fine only if the quantity is deterministic)")].append(r["claim_id"])
         if not k:
-            grouped[("低", r.get("location") or "?", "± printed but number of runs/seeds not stated")].append(r["claim_id"])
+            grouped[("low", r.get("location") or "?", "± printed but number of runs/seeds not stated")].append(r["claim_id"])
     for (sev, loc, msg), ids in grouped.items():
         findings.append(("P", sev, ",".join(ids[:6]) + (f" … ({len(ids)})" if len(ids) > 6 else ""), f"{loc}: {msg}", ""))
     for pm, ids in pm_counts.items():
         if len(ids) >= 5 and len(ids) >= 0.5 * sum(len(v) for v in pm_counts.values()) and fnum(pm) != 0:
-            findings.append(("P", "低", ",".join(ids[:8]), f"identical ± {pm} on {len(ids)} rows", ""))
+            findings.append(("P", "low", ",".join(ids[:8]), f"identical ± {pm} on {len(ids)} rows", ""))
 
     def is_prop(r):
         return bool(PROPORTION_METRICS.search(r.get("metric", "")))
@@ -226,15 +226,15 @@ def main() -> None:
             sc = scale(r)
             p, q, dp = v / sc, sd / sc, hv / sc
             if q - hs / sc > max(max_sd(p + dp * i / 10, k) for i in range(-10, 11)) + 1e-9:
-                findings.append(("S", "高", r["claim_id"], f"SD {r['pm']} is larger than any {k} values in [0,1] with mean {r['value']} allow", r.get("quote", "")[:160]))
+                findings.append(("S", "high", r["claim_id"], f"SD {r['pm']} is larger than any {k} values in [0,1] with mean {r['value']} allow", r.get("quote", "")[:160]))
             elif n and n * k <= 2_000_000:
                 m_tested += 1
                 f = math.sqrt(k / (k - 1))  # np.std default (ddof=0) is common in ML code, so accept both definitions
                 if not count_sets_exist(p, q, int(n), k, dp, hs / sc) and not count_sets_exist(p, q * f, int(n), k, dp, hs / sc * f):
-                    findings.append(("M", "中", r["claim_id"], f"no {k} integer counts out of {int(n)} give {r['value']} ± {r['pm']} under either SD definition (ddof 0 or 1). Check: SEM/CI, different n per run, metric not a plain proportion",
+                    findings.append(("M", "medium", r["claim_id"], f"no {k} integer counts out of {int(n)} give {r['value']} ± {r['pm']} under either SD definition (ddof 0 or 1). Check: SEM/CI, different n per run, metric not a plain proportion",
                                      r.get("quote", "")[:160]))
         elif v > 0 and NONNEG_METRICS.search(r.get("metric", "")) and sd - hs > (v + hv) * math.sqrt(k) + 1e-12:
-            findings.append(("S", "中", r["claim_id"], f"SD/mean = {sd / v:.2f} > sqrt({k}): impossible for {k} non-negative values, so ± is not over the stated {k} runs", r.get("quote", "")[:160]))
+            findings.append(("S", "medium", r["claim_id"], f"SD/mean = {sd / v:.2f} > sqrt({k}): impossible for {k} non-negative values, so ± is not over the stated {k} runs", r.get("quote", "")[:160]))
     out.append(f"- GRIMMER-tested rows: {m_tested}")
 
     # N — is a stated difference larger than noise?
@@ -252,12 +252,12 @@ def main() -> None:
             t, df = abs(x - y) / math.sqrt(va + vb), (va + vb) ** 2 / (va * va / (ka - 1) + vb * vb / (kb - 1))
             p = t_sf2(t, df)
             if p > 0.05:
-                findings.append(("N", "低", r["claim_id"], f"{A['value']}±{sa:g} vs {B['value']}±{sb:g} (runs {int(ka)}/{int(kb)}): Welch p={p:.2g}, unpaired; a paired test on shared seeds could differ",
+                findings.append(("N", "low", r["claim_id"], f"{A['value']}±{sa:g} vs {B['value']}±{sb:g} (runs {int(ka)}/{int(kb)}): Welch p={p:.2g}, unpaired; a paired test on shared seeds could differ",
                                  r.get("quote", "")[:160]))
         elif na and na == nb and (ka or 1) == 1 and (kb or 1) == 1 and is_prop(A) and is_prop(B):
             p = mcnemar_best_p(x / scale(A) - y / scale(B), int(na))
             if p > 0.05:
-                findings.append(("N", "中", r["claim_id"], f"{A['value']} vs {B['value']} on n={int(na)}: best-case McNemar p={p:.2g}, so not significant under any pairing", r.get("quote", "")[:160]))
+                findings.append(("N", "medium", r["claim_id"], f"{A['value']} vs {B['value']} on n={int(na)}: best-case McNemar p={p:.2g}, so not significant under any pairing", r.get("quote", "")[:160]))
 
     # Z — padded zeros, per table/location. Only cells with >= 3 significant digits.
     by_loc = defaultdict(list)
@@ -270,13 +270,13 @@ def main() -> None:
         n, z = len(cells), sum(mt.endswith("0") for _, mt in cells)
         tail = sum(math.comb(n, i) * 0.1 ** i * 0.9 ** (n - i) for i in range(z, n + 1))
         if n >= 8 and z / n >= 0.3 and tail < 1e-3:
-            findings.append(("Z", "低", ",".join(list(dict.fromkeys(i for i, mt in cells if mt.endswith("0")))[:6]) + " …",
+            findings.append(("Z", "low", ",".join(list(dict.fromkeys(i for i, mt in cells if mt.endswith("0")))[:6]) + " …",
                              f"{loc}: {z}/{n} cells end in 0 (10% expected, p={tail:.1g}); values were probably rounded and then padded, so real precision is lower than printed", ""))
     no_runs = sum(1 for r in rows if r.get("metric") != "delta" and not r.get("runs") and not r.get("pm"))
     out.append(f"- rows with neither runs nor ± (point scores): {no_runs}")
 
     out += ["", "| check | severity | claim(s) | finding | context |", "|---|---|---|---|---|"]
-    order = {"高": 0, "中": 1, "低": 2}
+    order = {"high": 0, "medium": 1, "low": 2}
     for f in sorted(findings, key=lambda f: order[f[1]]):
         out.append("| " + " | ".join(str(x).replace("|", "/").replace("\n", " ") for x in f) + " |")
     if not findings:

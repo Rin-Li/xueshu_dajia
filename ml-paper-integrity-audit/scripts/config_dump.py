@@ -10,7 +10,7 @@ Sources (static, nothing is imported or executed):
 Usage: config_dump.py <repo_dir> [--grep lr,batch,epoch,seed,temperature] [--out hparams.csv]
        config_dump.py <repo_dir> --paper paper_hparams.csv [--compare hparam_compare.md]
          paper_hparams.csv: name,value,aliases,location   (aliases = code names split by '|', e.g. lr|learning_rate)
-         verdicts: 一致 / 不一致 / 多值待定 (paper value is one of several; resolve via the launch script) / 未找到
+         verdicts: match / mismatch / ambiguous (paper value is one of several; resolve via the launch script) / not found
 Vendored third-party directories (same rule as repo_scan.py) are skipped unless --include-vendored.
 """
 from __future__ import annotations
@@ -132,14 +132,14 @@ def same(a: str, b) -> bool:
 
 def compare(paper: str, rows: list) -> str:
     norm = lambda k: re.sub(r"[^a-z0-9]", "", str(k).split(".")[-1].lower())  # noqa: E731
-    out = ["# 超参数对照（论文 ↔ 代码）", "", "| 结论 | 参数 | 论文位置 | 论文值 | 代码值（文件:行） |", "|---|---|---|---|---|"]
+    out = ["# Hyperparameters: paper vs code", "", "| verdict | parameter | paper location | paper value | code value (file:line) |", "|---|---|---|---|---|"]
     count = {}
     with open(paper, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             names = {norm(x) for x in [r["name"], *(r.get("aliases") or "").split("|")] if x.strip()}
             hits = [h for h in rows if norm(h[3]) in names]
             good = [h for h in hits if same(r["value"], h[4])]
-            verdict = "未找到" if not hits else "不一致" if not good else "一致" if len(good) == len(hits) else "多值待定"
+            verdict = "not found" if not hits else "mismatch" if not good else "match" if len(good) == len(hits) else "ambiguous"
             count[verdict] = count.get(verdict, 0) + 1
             shown = "; ".join(f"{str(h[4])[:30]} ({h[0]}:{h[1]})" for h in (good[:2] + [h for h in hits if h not in good][:4]))
             out.append(f"| {verdict} | {r['name']} | {r.get('location') or ''} | {r['value']} | {shown.replace('|', '/')} |")

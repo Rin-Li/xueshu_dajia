@@ -1,60 +1,57 @@
-# xueshu_dajia · ML 论文诚信筛查 skill
+# xueshu_dajia · ML paper integrity audit skill
 
-给 Claude Code 用的 skill，检查机器学习论文的**数字、arXiv 版本、代码、研究做法**四个面，输出中文报告。
+An agent skill that screens machine-learning papers on four surfaces: **reported numbers, arXiv version history, code, and research practice**. It writes a report in the user's language.
 
-结果是需要作者解释的线索，不是学术不端认定。每条发现都要给出位置、证据和良性解释。
+Findings are leads that need the authors' explanation, not findings of misconduct. Every finding states its location, evidence and the strongest benign explanation.
 
-## 安装
+## Install
 
-```bash
-git clone https://github.com/Rin-Li/xueshu_dajia
-cp -R xueshu_dajia/ml-paper-integrity-audit ~/.claude/skills/
-```
+Copy `ml-paper-integrity-audit/` into your agent's skills directory.
 
-需要 Python 3.10+（除 `rng_figure_check.py` 需要 `numpy`、`pymupdf` 外，只用标准库）、`git`，以及 `pdftotext`（macOS：`brew install poppler`）。
+Requirements: Python 3.10+ (standard library only, except `rng_figure_check.py`, which needs `numpy` and `pymupdf`), `git`, and `pdftotext` (macOS: `brew install poppler`).
 
-然后在 Claude Code 里说：`检查这篇论文有没有问题：<PDF 路径或 arXiv ID>`
+Then ask, for example: `Audit this paper: <PDF path or arXiv ID>`
 
-## 检查内容
+## Checks
 
-| 脚本 | 查什么 |
+| Script | What it checks |
 |---|---|
-| `claims_check.py` | 准确率颗粒度（GRIM / GRIMMER）、同一结果前后不一致、差值算错、不可能的标准差、差异是否大于噪声、补零假精度 |
-| `formula_check.py` | 重算 p 值、相关系数区间、McNemar、平均列、加粗最优、倍数和百分比、子集关系、训练算力、参数量 |
-| `rng_figure_check.py` | 图里的曲线、散点是不是用常见种子生成的随机数（只查矢量图） |
-| `baseline_check.py` | baseline 数字和原论文是否一致，改动是否都对自己有利 |
-| `arxiv_versions.py` | 各版本之间改了哪些数字 |
-| `repo_scan.py` | 测试集泄漏、按标准答案计分、丢弃出错样本、写死结果、挑 seed、可疑或恶意代码、git 时间线 |
-| `leakage_check.py` | 训练集和测试集的重复与近似重复、分组泄漏、测试题混入 prompt |
-| `config_dump.py` | 论文超参数表和代码逐项对照 |
-| `paper_prep.py` `find_repo.py` `xlsx_rows.py` | 提取论文文本、找代码仓库、读 Excel |
+| `claims_check.py` | Accuracy granularity (GRIM / GRIMMER), the same result reported differently, wrong stated differences, impossible SDs, differences within noise, padded zeros |
+| `formula_check.py` | Recomputes p-values, correlation CIs, McNemar, average columns, bolded best cells, ratios and percentages, subset relations, training compute, parameter counts |
+| `rng_figure_check.py` | Whether plotted curves or scatter points are seeded random numbers (vector figures only) |
+| `baseline_check.py` | Baseline numbers vs the baselines' own papers, and whether the changes all favour the proposed method |
+| `arxiv_versions.py` | Numbers that changed between arXiv versions |
+| `repo_scan.py` | Test-set leakage, scoring against the gold label, dropped failed items, hard-coded results, seed search, suspicious or malicious code, git timeline |
+| `leakage_check.py` | Exact and near-duplicate train/test items, group leakage, test items inside prompts |
+| `config_dump.py` | Paper hyperparameter table vs code, row by row |
+| `paper_prep.py` `find_repo.py` `xlsx_rows.py` | Extract the paper text, find the code repository, read Excel files |
 
-论文仓库只做静态阅读，默认不运行其中的代码。
+Paper repositories are only read, never executed by default.
 
-## 在已知案例上的效果
+## Results on known cases
 
-| 案例 | 公开记录的问题 | 结果 |
+| Case | Publicly documented problem | Result |
 |---|---|---|
-| gzip + kNN 文本分类（ACL Findings 2023） | 平票时任一标签对就算对，准确率偏高 | 检出 |
-| 同上，KirundiNews | 测试集 90.4% 与训练集重复 | 检出 |
-| 同上，DengueFilipino | 数据加载脚本把 test 指到 train | 只看数据文件查不出，需要核对加载脚本 |
-| Agent-Reflex（ICLR 2027，已撤稿） | 训练曲线是随机数 | 检出 |
-| Informer（AAAI 2021） | 测试集丢弃最后一个 batch | 检出 |
-| iTransformer（ICLR 2024） | 无（测试 batch 为 1，不受影响） | 有线索，需人工排除 |
-| FITS（修复后） | 无 | 无误报 |
+| gzip + kNN text classification (ACL Findings 2023) | A tie counts as correct if either label matches, inflating accuracy | Detected |
+| Same paper, KirundiNews | 90.4% of test items duplicated in train | Detected |
+| Same paper, DengueFilipino | Loader pointed test at train | Not detectable from the data files; check the loader |
+| Agent-Reflex (ICLR 2027, withdrawn) | Training curves are random numbers | Detected |
+| Informer (AAAI 2021) | Test loader drops the last batch | Detected |
+| iTransformer (ICLR 2024) | None (test batch size 1, unaffected) | Lead raised, must be excluded by hand |
+| FITS (after fix) | None | No false positive |
 
-`gzip` 和 Agent-Reflex 的检测规则是看过案例后补上的，所以这张表是回归测试，不是独立的准确率评估。来源和细节见 [known_cases.md](ml-paper-integrity-audit/references/known_cases.md)。
+The gzip and Agent-Reflex rules were added after studying those cases, so this table is a regression test, not an independent accuracy estimate. Sources and details: [known_cases.md](ml-paper-integrity-audit/references/known_cases.md).
 
-## 局限
+## Limitations
 
-- 正则和语法树命中只是线索，必须读代码确认。
-- 需要运行才能暴露的错误查不到。没有发现问题不等于结果已被验证。
-- 不做生物医学图片取证。
+- Regex and syntax-tree hits are leads; the code must be read to confirm them.
+- Errors that only show up when code runs are missed. Finding nothing does not mean the results are verified.
+- No biomedical image forensics.
 
-## 测试
+## Tests
 
 ```bash
 python3 ml-paper-integrity-audit/tests/test_skill.py
 ```
 
-第三方代码声明见 [THIRD_PARTY_NOTICES.md](ml-paper-integrity-audit/THIRD_PARTY_NOTICES.md)。
+Third-party code notices: [THIRD_PARTY_NOTICES.md](ml-paper-integrity-audit/THIRD_PARTY_NOTICES.md).
