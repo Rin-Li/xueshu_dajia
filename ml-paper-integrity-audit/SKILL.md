@@ -71,6 +71,15 @@ Reading the output:
 
 **Step 1d — Baselines vs their own papers.** For the main table, look up the strongest baselines in their original publications, write `paper.csv` and `published.csv` with a source for each number, and run `baseline_check.py`. First rule out another split, backbone or a disclosed re-run. Undisclosed changes that all weaken baselines, above all those that flip a loss into a win, are a finding.
 
+**Step 1e — Is the method itself correct? (model step)** Independent of code, check the paper's mathematics and method description:
+- Re-derive every equation the method depends on (objective, gradient, update rule, estimator, bound). Use `sympy` for algebra and calculus when the step is not obvious; check signs, factors of 2, transposes (e.g. a gradient of θᵀAθ is (A+Aᵀ)θ, not 2Aθ, unless A is symmetric), expectations and normalisations.
+- Check shapes and units on both sides of every equation, and evaluate limiting or special cases (k=1, σ→0, uniform input) against what the paper says they should give.
+- Test stated identities, inequalities and bounds numerically on small random instances (numpy): a claimed bound that fails on a random example is wrong as stated.
+- Compare each theorem's assumptions with how the result is used later. A bound proved for a fixed network, fixed constants or i.i.d. inputs does not support a claim about trained models, learned constants or dependent data.
+- Check that decision rules, thresholds and algorithms can actually take every branch the paper relies on (e.g. a threshold on a quantity that can never reach it).
+- Check internal consistency: the same quantity defined or valued differently in text, algorithm box, tables and appendix; parameter counts or FLOPs implied by the described architecture vs the stated ones.
+Report each error with the equation or section number, the correct form, and whether it changes a result or only the exposition.
+
 ### Step 2 — Version history
 If on arXiv, run `arxiv_versions.py`. Changed headline numbers between versions without an erratum/changelog note are a finding (severity depends on size and on whether the conclusion changes).
 
