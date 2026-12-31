@@ -46,12 +46,14 @@ The gzip and Agent-Reflex rules were added after studying those cases, so this t
 
 ## Held-out validation
 
-The figure detectors were frozen and then run blind on 41 flagged ICLR 2022–2026 submissions that no design step had seen (labels from the ETH SRI Lab data, opened only after the run):
+Each check was frozen and then run blind on proven cases that no design step had seen; labels were opened only after the run. Figures: 41 flagged ICLR 2022–2026 submissions (ETH SRI Lab data). Code: SciCoQA real discrepancies. Maths: arXiv papers whose authors later corrected a named proof or method.
 
 | Category | Result |
 |---|---|
 | Synthetic curves from random numbers | 19 of 32 assessable papers detected at or near the labelled page |
 | Copied and rescaled curves | 4 of 4 detected where the source paper was available |
+| Code differing from the paper (SciCoQA, 9 repositories) | 6 of 9 labelled discrepancies found |
+| Errors in the paper's own maths (arXiv corrections, 6 papers) | 6 of 6 corrected errors found |
 | Negative control (46 papers of one lab) | 0 cross-paper curve matches; every random-number lead benign on reading |
 
 Method, misses and limits: [validation.md](ml-paper-integrity-audit/references/validation.md).

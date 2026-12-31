@@ -86,7 +86,7 @@ If on arXiv, run `arxiv_versions.py`. Changed headline numbers between versions 
 ### Step 3 — Locate the code
 Run `find_repo.py`. Accept a repo only if README/title/authors match the paper. Prefer the official repo over re-implementations. If nothing is found: record "code not released" (Leech et al.: gatekeeping / dummy code) and skip Steps 4–5 except what the paper alone supports.
 
-Clone: `git clone --filter=blob:none <url> <scratchpad>/repos/<slug>` (full history, lazy blobs). Do not run anything inside it.
+Clone: `git clone --filter=blob:none <url> <scratchpad>/repos/<slug>` (full history, lazy blobs). Do not run anything inside it. To audit a specific commit, check it out before running `repo_scan.py`; its git timeline covers the checked-out history only.
 
 ### Step 4 — Static repo scan
 Run `repo_scan.py <repo> --claims claims.csv --paper-date <arXiv v1 date>`. Read section **2b (security)** first: if anything there is not explained by ordinary library use, stop and report it before opening the repo in any tool that could execute code. Hits inside vendored third-party copies (LLaMA-Factory, verl, transformers…) are normally upstream code; what matters is whether the authors modified the copy — diff it against the upstream release tag named in its version file and review only the changed files. Then read the files it points to and confirm each hit by eye; regex hits are leads, not findings.
@@ -156,7 +156,7 @@ Write `<work>/<paper_slug>/report.md` using `templates/report.md`. Rating:
 State explicitly what was **not** assessable (no repo, no logs, no checkpoints, no execution). A clean rating from a static audit only means no inconsistency was found, not that the results are verified.
 
 ## Calibration
-`references/validation.md` reports a blind held-out run of the figure and cross-paper detectors, with their misses. `references/known_cases.md` lists papers whose problems are publicly documented, with what this skill does and does not detect on them. After changing any script, run `python3 tests/test_skill.py`. When an audit finds nothing, remember the limits: static checks miss errors that need execution, and a clean result is not verification.
+`references/validation.md` reports blind held-out runs of the figure detectors, the code review (6 of 9 SciCoQA discrepancies) and the maths review (6 of 6 corrected arXiv errors), with misses and caveats. `references/known_cases.md` lists papers whose problems are publicly documented, with what this skill does and does not detect on them. After changing any script, run `python3 tests/test_skill.py`. When an audit finds nothing, remember the limits: static checks miss errors that need execution, and a clean result is not verification.
 
 ## Batch mode
 For many papers, run Steps 0–4 (scripts) for all papers first, then do the model steps paper by paper, smallest first. Finish with a summary table: paper, venue, repo found?, #claims, #traced, findings by severity, rating.
