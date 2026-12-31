@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests with planted problems and clean controls. Standard library only: python3 tests/test_skill.py"""
+"""Regression tests with planted problems and clean controls. python3 tests/test_skill.py (the RNG test is skipped without numpy)"""
 import csv
 import random
 import statistics as st
@@ -118,6 +118,34 @@ class Tools(unittest.TestCase):
             (d / "test.txt").write_text("\n".join(items[12:]))
             out = subprocess.run([sys.executable, "-I", str(S / "leakage_check.py"), "--train", str(d / "train.txt"), "--test", str(d / "test.txt")], capture_output=True, text=True, check=True).stdout
             self.assertIn("3 / 8 test items", out)
+
+
+class Baselines(unittest.TestCase):
+    def test_flip_and_exact_step(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, q = Path(d) / "p.csv", Path(d) / "q.csv"
+            p.write_text("method,dataset,metric,value,ours\nOurs,D,Hits@1,0.359,1\nA,D,Hits@1,0.333,\nB,D,Hits@1,0.300,\n")
+            q.write_text("method,dataset,metric,value\nA,D,Hits@1,43.3%\nB,D,Hits@1,30.0%\n")
+            out = subprocess.run([sys.executable, "-I", str(S / "baseline_check.py"), str(p), str(q)], capture_output=True, text=True, check=True).stdout
+            self.assertIn("loss/tie → win | differs by exactly 0.1", out)
+            self.assertIn("| B | 1 | 0 | 0 | 0 |", out)
+
+
+class RandomFigures(unittest.TestCase):
+    def test_seeded_noise_and_control(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("needs numpy")
+        import rng_figure_check as R
+        bank = R.Bank(R.SEEDS, ["raw", "ma:5"], True)
+        trend = 5 * (1 - np.exp(-np.arange(100) / 20))
+        b = bank.search(np.diff(trend + 0.3 * np.random.default_rng(7).standard_normal(300)[50:150]))
+        self.assertTrue(R.is_lead(b))
+        self.assertEqual((b["seed"], b["offset"]), (7, 50))
+        g = np.random.default_rng(987654321)
+        for _ in range(20):
+            self.assertFalse(R.is_lead(bank.search(np.diff(trend + 0.3 * g.standard_normal(100)))))
 
 
 if __name__ == "__main__":

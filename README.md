@@ -11,7 +11,7 @@ git clone https://github.com/Rin-Li/xueshu_dajia
 cp -R xueshu_dajia/ml-paper-integrity-audit ~/.claude/skills/
 ```
 
-需要 Python 3.10+（只用标准库）、`git`，以及 `pdftotext`（macOS：`brew install poppler`）。
+需要 Python 3.10+（除 `rng_figure_check.py` 需要 `numpy`、`pymupdf` 外，只用标准库）、`git`，以及 `pdftotext`（macOS：`brew install poppler`）。
 
 然后在 Claude Code 里说：`检查这篇论文有没有问题：<PDF 路径或 arXiv ID>`
 
@@ -21,6 +21,8 @@ cp -R xueshu_dajia/ml-paper-integrity-audit ~/.claude/skills/
 |---|---|
 | `claims_check.py` | 准确率颗粒度（GRIM / GRIMMER）、同一结果前后不一致、差值算错、不可能的标准差、差异是否大于噪声、补零假精度 |
 | `formula_check.py` | 重算 p 值、相关系数区间、McNemar、平均列、加粗最优、倍数和百分比、子集关系、训练算力、参数量 |
+| `rng_figure_check.py` | 图里的曲线、散点是不是用常见种子生成的随机数（只查矢量图） |
+| `baseline_check.py` | baseline 数字和原论文是否一致，改动是否都对自己有利 |
 | `arxiv_versions.py` | 各版本之间改了哪些数字 |
 | `repo_scan.py` | 测试集泄漏、按标准答案计分、丢弃出错样本、写死结果、挑 seed、可疑或恶意代码、git 时间线 |
 | `leakage_check.py` | 训练集和测试集的重复与近似重复、分组泄漏、测试题混入 prompt |
@@ -36,11 +38,12 @@ cp -R xueshu_dajia/ml-paper-integrity-audit ~/.claude/skills/
 | gzip + kNN 文本分类（ACL Findings 2023） | 平票时任一标签对就算对，准确率偏高 | 检出 |
 | 同上，KirundiNews | 测试集 90.4% 与训练集重复 | 检出 |
 | 同上，DengueFilipino | 数据加载脚本把 test 指到 train | 只看数据文件查不出，需要核对加载脚本 |
+| Agent-Reflex（ICLR 2027，已撤稿） | 训练曲线是随机数 | 检出 |
 | Informer（AAAI 2021） | 测试集丢弃最后一个 batch | 检出 |
 | iTransformer（ICLR 2024） | 无（测试 batch 为 1，不受影响） | 有线索，需人工排除 |
 | FITS（修复后） | 无 | 无误报 |
 
-`gzip` 的检测规则是看过这个案例后补上的，所以这张表是回归测试，不是独立的准确率评估。来源和细节见 [known_cases.md](ml-paper-integrity-audit/references/known_cases.md)。
+`gzip` 和 Agent-Reflex 的检测规则是看过案例后补上的，所以这张表是回归测试，不是独立的准确率评估。来源和细节见 [known_cases.md](ml-paper-integrity-audit/references/known_cases.md)。
 
 ## 局限
 
